@@ -1,15 +1,33 @@
 ---
 title: "Rate limits"
-description: "Rate limits and data updates"
+description: "Plan requests around daily quotas and data refresh times"
 ---
 
-The API allows 60 requests per minute per client. Requests above the limit return `429 Too Many Requests`.
+Anonymous clients share **500 requests per UTC day** per IPv4 address or IPv6 /64 network. Your free keys share **3,000 requests per UTC day** across your account, including portfolio reads. Quotas reset at midnight UTC. A request that passes the quota check counts even if a later validation or lookup fails.
 
-## Data updates
+## Requests per minute
 
-- `GET /v1/funding/arbitrage`
-  Windows refresh daily around 04:00 UTC.
-- `GET /v1/assets`, `GET /v1/exchanges`, `GET /v1/markets`
-  Data refreshes about every five minutes.
-- `GET /v1/funding/history/{market_id}`
-  History updates after exchanges publish funding payments.
+| Endpoint under `/v1` | Anonymous | Free key |
+| --- | ---: | ---: |
+| `/assets` and `/exchanges`, each | 2 | 10 |
+| `/markets` | 5 | 30 |
+| `/markets/{market_id}` | 10 | 60 |
+| `/funding/arbitrage` | 5 | 30 |
+| `/funding/history/{market_id}` | 5 | 5 |
+| `/funding/recent` | — | Shares the history limit |
+| `POST /funding/arbitrage/backtest` | — | 3 |
+| All portfolio and position routes combined | — | 30 |
+
+History allows 100 markets per day anonymously or 500 with a market key. Each single-market read uses one unit. Each [recent funding](/api-reference/funding/recent) batch uses one request and one history unit per distinct market. Backtests allow 30 requests a day.
+
+The firewall also limits traffic to 60 requests per minute per IP and client fingerprint, and single-market history to 5 per minute per IP across all keys and markets. Shared networks can reach these limits earlier. [Status](/api-reference/status) only uses the firewall limit.
+
+## Handle throttling
+
+On `429`, wait for the number of seconds in `Retry-After`. The firewall may return a non-JSON response without that header. In that case, wait at least 60 seconds and increase the delay on repeated failures. Stop retries on other 4xx responses.
+
+## Poll efficiently
+
+- Request multiple markets together with `/v1/markets?market_ids=15036,125&limit=2` every five minutes. That uses 288 requests per day.
+- Check the arbitrage snapshot timestamp before downloading another page set. Allow at least 15 minutes between checks.
+- Read settled history once and refresh the recent window hourly. Merge events by market ID and funding time. Reconcile older corrections with a separate date range.

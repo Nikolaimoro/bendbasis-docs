@@ -1,0 +1,14 @@
+---
+title: "Recent funding"
+description: "Synchronize 48 hours of settled events for up to 10 markets"
+openapi: "GET /v1/funding/recent"
+---
+
+Use a `market:read` key. Pass 1 to 10 distinct active markets. The response covers `meta.from` inclusive to `meta.to` exclusive, ending at the start of the current UTC minute. You receive events in descending funding time, then ascending market ID.
+
+Replace the corresponding local window after each successful read. This captures corrections within the window. Use [History](/api-reference/funding/history) for earlier changes. A batch with an unavailable market or at least 1,000 observations returns `400`. Split large batches and check the market IDs.
+
+```bash
+curl "https://api.bendbasis.com/v1/funding/recent?market_ids=15036,125" \
+  -H "Authorization: Bearer $BENDBASIS_MARKET_KEY"
+```

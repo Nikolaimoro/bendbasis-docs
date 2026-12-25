@@ -1,0 +1,11 @@
+---
+title: "Data freshness"
+description: "Check dataset timestamps and suggested polling intervals"
+openapi: "GET /v1/status"
+---
+
+Read this public endpoint without a key. The latest market observation is the newest timestamp across markets. Individual markets may be older. The arbitrage timestamp identifies a published snapshot. A missing timestamp is `null`. Treat polling intervals as guidance. They do not guarantee an update.
+
+```bash
+curl "https://api.bendbasis.com/v1/status"
+```

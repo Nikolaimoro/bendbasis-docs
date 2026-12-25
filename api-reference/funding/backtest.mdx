@@ -4,10 +4,13 @@ description: "Backtest a funding arbitrage pair"
 openapi: "POST /v1/funding/arbitrage/backtest"
 ---
 
-Uses settled funding rates for the latest 30 days and daily aggregates for earlier dates.
+Send a `market:read` key and a JSON body up to 8,192 bytes. You can run 30 backtests per UTC day.
+
+The calculation uses settled funding rates for the latest 30 days and daily aggregates for earlier dates.
 
 ```bash
 curl -X POST "https://api.bendbasis.com/v1/funding/arbitrage/backtest" \
+  -H "Authorization: Bearer $BENDBASIS_MARKET_KEY" \
   -H "Content-Type: application/json" \
   -d '{"long_market_id":15036,"short_market_id":125}'
 ```

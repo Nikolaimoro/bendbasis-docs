@@ -11,8 +11,8 @@
     "default": "dark"
   },
   "favicon": "/favicon.ico",
-  "openapi": "/api-reference/openapi.json",
   "api": {
+    "openapi": "/api-reference/openapi.json",
     "playground": {
       "display": "interactive",
       "proxy": true
@@ -27,6 +27,7 @@
             "group": "Overview",
             "pages": [
               "api-reference/quickstart",
+              "api-reference/status",
               "api-reference/authentication",
               "api-reference/rate-limits",
               "api-reference/commercial-use"
@@ -45,6 +46,7 @@
             "group": "Funding",
             "pages": [
               "api-reference/funding/history",
+              "api-reference/funding/recent",
               "api-reference/funding/arbitrage",
               "api-reference/funding/backtest"
             ]

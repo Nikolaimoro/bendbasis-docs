@@ -4,7 +4,9 @@ description: "Funding history for one market"
 openapi: "GET /v1/funding/history/{market_id}"
 ---
 
-Settled funding events are available for up to 30 days. Daily aggregates are available for up to 365 days.
+Anonymous requests cover up to 7 days per request at either resolution. With a `market:read` key, you can request up to 30 days of events or 365 days of daily aggregates. Events default to 7 days. Daily aggregates default to the maximum for your access level.
+
+Use an inclusive `from` and exclusive `to`. Use UTC calendar dates for daily aggregates. For multiple markets, use [Recent funding](/api-reference/funding/recent).
 
 ```bash
 curl "https://api.bendbasis.com/v1/funding/history/15036?resolution=1d"

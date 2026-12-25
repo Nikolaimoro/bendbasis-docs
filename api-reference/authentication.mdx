@@ -1,12 +1,20 @@
 ---
 title: "Authentication"
-description: "Authenticate private API requests"
+description: "Choose the minimum access your integration needs"
 ---
 
-Create and revoke personal API keys from [API keys](https://bendbasis.com/account/api-keys).
+You can read market data and up to seven days of history per request without a key. For higher [quotas](/api-reference/rate-limits), longer history, or private data, sign in and open [API keys](https://bendbasis.com/account/api-keys).
 
-Send the key in the `Authorization` header:
+1. Choose **Create API key**.
+2. Select **Market data and backtests** (`market:read`) for market data, recent funding and backtests. Select **My portfolios and positions** (`portfolio:read`) for your private data.
+3. Copy the secret once and store it on your server. You can have up to 10 active keys across both scopes.
+
+Existing portfolio keys keep their original scope. Use separate credentials if your integration needs both kinds of data. Revoke compromised keys on the same page.
+
+Send your key in the HTTP header. Keep it out of URLs and browser code.
 
 ```http
 Authorization: Bearer bb_api_...
 ```
+
+A missing required key, invalid key or revoked key returns `401`. A key with the wrong scope returns `403`. Omit the header entirely for anonymous reads.

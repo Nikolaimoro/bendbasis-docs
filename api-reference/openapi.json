@@ -10,8 +10,74 @@
     { "name": "Portfolio", "description": "Read-only access to your portfolios and positions." }
   ],
   "paths": {
+    "/v1/status": {
+      "get": {
+        "summary": "Data freshness",
+        "operationId": "getDataFreshness",
+        "responses": {
+          "200": {
+            "description": "Dataset observations and suggested polling intervals.",
+            "content": { "application/json": { "schema": {
+              "type": "object",
+              "properties": { "data": {
+                "type": "object",
+                "properties": {
+                  "markets": { "type": "object", "properties": {
+                    "latest_observation_at": { "type": ["string", "null"], "format": "date-time" },
+                    "poll_after_seconds": { "type": "integer" }
+                  } },
+                  "funding_arbitrage": { "type": "object", "properties": {
+                    "snapshot_refreshed_at": { "type": ["string", "null"], "format": "date-time" },
+                    "poll_after_seconds": { "type": "integer" }
+                  } },
+                  "funding_history": { "type": "object", "properties": { "poll_after_seconds": { "type": "integer" } } }
+                }
+              } }
+            } } }
+          },
+          "400": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/funding/recent": {
+      "get": {
+        "summary": "Recent funding",
+        "operationId": "getRecentFunding",
+        "description": "Requires market:read. The rolling 48-hour window includes corrected events within that period.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{
+          "name": "market_ids", "in": "query", "required": true, "style": "form", "explode": false,
+          "schema": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "integer", "minimum": 1 } }
+        }],
+        "responses": {
+          "200": {
+            "description": "Recent funding events for the requested markets.",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["data", "meta"],
+              "properties": {
+                "data": { "type": "array", "items": { "allOf": [
+                  { "$ref": "#/components/schemas/EventFundingHistoryPoint" },
+                  { "type": "object", "required": ["market_id"], "properties": { "market_id": { "type": "integer" } } }
+                ] } },
+                "meta": { "type": "object", "required": ["from", "to"], "properties": {
+                  "from": { "type": "string", "format": "date-time" },
+                  "to": { "type": "string", "format": "date-time" }
+                } }
+              }
+            } } }
+          },
+          "400": { "$ref": "#/components/responses/ValidationFailed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "description": "API access temporarily unavailable." }
+        }
+      }
+    },
     "/v1/assets": {
       "get": {
+        "security": [{}, { "BearerAuth": [] }],
         "summary": "Assets",
         "operationId": "listAssets",
         "description": "Returns active assets ordered by aggregate open interest.",
@@ -71,12 +137,16 @@
             "description": "Invalid parameter.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" } } }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
     "/v1/exchanges": {
       "get": {
+        "security": [{}, { "BearerAuth": [] }],
         "summary": "Exchanges",
         "operationId": "listExchanges",
         "description": "Returns tracked exchanges ordered by aggregate open interest.",
@@ -124,12 +194,16 @@
             "description": "Invalid parameter.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" } } }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
     "/v1/markets": {
       "get": {
+        "security": [{}, { "BearerAuth": [] }],
         "summary": "List markets",
         "operationId": "listMarkets",
         "description": "Returns current data for active funding markets. Pass `next_cursor` as `cursor` to retrieve the next page.",
@@ -272,12 +346,16 @@
             "description": "Invalid parameter or cursor.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" } } }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
     "/v1/markets/{market_id}": {
       "get": {
+        "security": [{}, { "BearerAuth": [] }],
         "summary": "Market",
         "operationId": "getMarket",
         "description": "Returns current data for one active funding market.",
@@ -328,15 +406,19 @@
             "description": "Market not found.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotFoundError" } } }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
     "/v1/funding/history/{market_id}": {
       "get": {
+        "security": [{}, { "BearerAuth": [] }],
         "summary": "Settled funding rates",
         "operationId": "getFundingHistory",
-        "description": "Returns settled funding rates at event resolution for up to 30 days, or daily aggregates for up to 365 days. Event resolution defaults to the last 7 days.",
+        "description": "Anonymous requests cover up to 7 days. A market:read key allows up to 30 days of events or 365 days of daily aggregates. Events default to 7 days and daily queries default to your maximum.",
         "parameters": [
           {
             "name": "market_id",
@@ -434,12 +516,16 @@
             "description": "Market not found.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotFoundError" } } }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
     "/v1/funding/arbitrage": {
       "get": {
+        "security": [{}, { "BearerAuth": [] }],
         "summary": "Arbitrage opportunities",
         "operationId": "listFundingArbitrage",
         "description": "Returns cross-exchange funding arbitrage opportunities for the selected calculation window. Pass `next_cursor` as `cursor` to retrieve the next page.",
@@ -543,15 +629,19 @@
             "description": "Invalid parameter or cursor.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" } } }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
     "/v1/funding/arbitrage/backtest": {
       "post": {
+        "security": [{ "BearerAuth": [] }],
         "summary": "Backtest",
         "operationId": "runFundingArbitrageBacktest",
-        "description": "Backtests a funding arbitrage pair for up to 365 days. Dates default to the latest seven completed UTC days. Uses settled funding rates for the latest 30 days and daily aggregates for earlier dates.",
+        "description": "Requires market:read. Send at most 8192 bytes. Backtests a funding arbitrage pair for up to 365 days. Dates default to the latest seven completed UTC days. Uses settled funding rates for the latest 30 days and daily aggregates for earlier dates.",
         "requestBody": {
           "required": true,
           "content": {
@@ -620,6 +710,10 @@
             "description": "Invalid request or market pair.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" } } }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "413": { "description": "Body exceeds 8192 bytes." },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -652,6 +746,7 @@
           "400": { "$ref": "#/components/responses/ValidationFailed" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -742,6 +837,7 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/ResourceNotFound" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -803,6 +899,7 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/ResourceNotFound" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -860,6 +957,7 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/ResourceNotFound" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -906,6 +1004,7 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/ResourceNotFound" },
+          "503": { "description": "API access temporarily unavailable." },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -917,12 +1016,13 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "API key",
-        "description": "Personal API key created at bendbasis.com/account/api-keys."
+        "description": "Use a market:read key for market data and backtests, or a portfolio:read key for portfolios and positions."
       }
     },
     "responses": {
       "RateLimited": {
-        "description": "Rate limit exceeded."
+        "description": "Rate limit exceeded. Firewall responses may have no JSON body or headers.",
+        "headers": { "Retry-After": { "description": "Seconds to wait if present.", "schema": { "type": "integer" } } }
       },
       "ValidationFailed": {
         "description": "Invalid request.",
