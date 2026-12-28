@@ -7,11 +7,15 @@ You can read market data and up to seven days of history per request without a k
 
 1. Choose **Create API key**.
 2. Select **Market data and backtests** (`market:read`) for market data, recent funding and backtests. Select **My portfolios and positions** (`portfolio:read`) for your private data.
-3. Copy the secret once and store it on your server. You can have up to 10 active keys across both scopes.
+3. Copy the secret once and store it on your server. You can have up to 10 active keys and create up to 20 keys per UTC day across all scopes. You can revoke keys at any time.
+
+Pilot accounts can choose **Manage API positions in one portfolio** (`positions:write`). Choose a dedicated portfolio. Only one active writer can use it. Revoke that key before rotation. The replacement can reconcile and manage all API-created positions in that portfolio, including earlier keys’ positions. This scope lets you read current state, events, funding history and valuation for these positions. You can also [recover a command receipt](/api-reference/portfolio/receipt). Manual positions stay outside its access.
+
+Follow the [position workflow](/api-reference/portfolio/position-workflow). Use one external ID per command and one idempotency key per request. Keep both unchanged for retries. Read the latest revision before adjusting or closing. Only submit executed trades in order, within 30 days of execution. The pilot accepts up to 128 adjustments during the first 366 days of a position. You can still record a later close. BendBasis never submits orders.
 
 Existing portfolio keys keep their original scope. Use separate credentials if your integration needs both kinds of data. Revoke compromised keys on the same page.
 
-Send your key in the HTTP header. Keep it out of URLs and browser code.
+Send your key in the HTTP header. Keep it out of URLs, browser code and interactive documentation. Use the public playground anonymously. Run authenticated examples on your own server.
 
 ```http
 Authorization: Bearer bb_api_...

@@ -58,7 +58,16 @@
               "api-reference/portfolio/positions",
               "api-reference/portfolio/position",
               "api-reference/portfolio/portfolio-performance",
-              "api-reference/portfolio/position-performance"
+              "api-reference/portfolio/position-performance",
+              "api-reference/portfolio/position-workflow",
+              "api-reference/portfolio/state",
+              "api-reference/portfolio/receipt",
+              "api-reference/portfolio/events",
+              "api-reference/portfolio/funding-history",
+              "api-reference/portfolio/valuation",
+              "api-reference/portfolio/open",
+              "api-reference/portfolio/adjustments",
+              "api-reference/portfolio/close"
             ]
           }
         ]

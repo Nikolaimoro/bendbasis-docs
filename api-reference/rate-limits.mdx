@@ -16,11 +16,12 @@ Anonymous clients share **500 requests per UTC day** per IPv4 address or IPv6 /6
 | `/funding/history/{market_id}` | 5 | 5 |
 | `/funding/recent` | — | Shares the history limit |
 | `POST /funding/arbitrage/backtest` | — | 3 |
-| All portfolio and position routes combined | — | 30 |
+| Portfolio and position reads combined | — | 30 |
+| Position commands combined (pilot) | — | 3 |
 
-History allows 100 markets per day anonymously or 500 with a market key. Each single-market read uses one unit. Each [recent funding](/api-reference/funding/recent) batch uses one request and one history unit per distinct market. Backtests allow 30 requests a day.
+History allows 100 markets per day anonymously or 500 with a market key. Each single-market read uses one unit. Each [recent funding](/api-reference/funding/recent) batch uses one request and one history unit per distinct market. Backtests allow 30 requests a day. Position commands share a limit of 60 per UTC day across your account. Send one command at a time. Retries count toward this limit. State and receipt lookups share the portfolio read limit. If you get a 503, respect `Retry-After` when present and [check the receipt](/api-reference/portfolio/receipt) before repeating a command.
 
-The firewall also limits traffic to 60 requests per minute per IP and client fingerprint, and single-market history to 5 per minute per IP across all keys and markets. Shared networks can reach these limits earlier. [Status](/api-reference/status) only uses the firewall limit.
+The firewall limits GET and POST requests under `/v1/` to 60 per minute per IP address and JA4 fingerprint combined. Requests to `/v1/funding/history/` also share a limit of 5 per minute per IP address across all keys and markets. Shared networks can reach these limits earlier. [Status](/api-reference/status) only uses the firewall limit.
 
 ## Handle throttling
 

@@ -1,0 +1,81 @@
+---
+title: "Record and reconcile trades"
+description: "Record fills in one portfolio and recover from timeouts or concurrent edits"
+---
+
+BendBasis tracks trades you have already executed. It never sends orders to an exchange.
+
+## Set up one writer
+
+1. Create a dedicated portfolio on the website. In [API keys](https://bendbasis.com/account/api-keys), choose **Manage API positions in one portfolio**. This option requires pilot access and a portfolio without an active write key.
+2. Store the secret in your server's secret manager. Choose **Copy portfolio ID** on the key card. The examples use `BENDBASIS_API_KEY` and `BB_PORTFOLIO` as environment variables.
+3. Look up both markets in the [catalog](/api-reference/funding/markets). Check the normalized asset, allowed sides and contract units. Use separate credentials for market or account-wide reads.
+
+A writer can access positions originally opened through this API in its portfolio. A replacement key inherits that access. A `portfolio:read` key can read all your positions, including their state, but cannot submit commands or look up command receipts.
+
+## Record the opening fills
+
+Save the body and a unique `Idempotency-Key` durably **before** sending. Give each command its own `external_id`. Both identifiers are unique within the portfolio. Use 1–128 ASCII letters, digits, underscores, periods, colons or hyphens. Keep secrets and personal data out of identifiers.
+
+Use this example as the format for `open.json`. Replace the synthetic markets, amounts and time with your actual fills. The markets must be distinct and active. Use UTC within the last 30 days. Send at most six fractional digits for seconds.
+
+```json
+{
+  "external_id": "fill-101",
+  "effective_at": "2026-12-27T10:01:00.123456Z",
+  "legs": [
+    {"side":"long","market_id":101,"quantity_after":"0.1","execution_price":"108000","fee_paid":"0","leverage_after":"2"},
+    {"side":"short","market_id":202,"quantity_after":"0.1","execution_price":"108015","fee_paid":"0","leverage_after":"2"}
+  ]
+}
+```
+
+Send positive amounts as decimal strings with up to 12 digits before the point. You can use up to 15 fractional digits for price, 10 for quantity and fees, and 8 for leverage. Leverage tops out at 1000. Send `"0"` for a zero fee. Use native market prices and quantities. For example, if the multiplier is 1000, two contracts represent 2000 underlying units.
+
+```bash
+api=https://api.bendbasis.com/v1
+curl -sS -i "$api/portfolios/$BB_PORTFOLIO/positions" \
+  -H "Authorization: Bearer $BENDBASIS_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: req-101' \
+  --data-binary @open.json
+```
+
+A `201` response includes `data.position_id`, `data.revision` and both leg IDs. `Location` points to the current state. Save the position ID as `BB_POSITION`. Keep each JSON body uncompressed and within 8192 bytes.
+
+## Recover a lost response
+
+Look up the saved [receipt](/api-reference/portfolio/receipt) by external ID. Then read [current state](/api-reference/portfolio/state) before making another change.
+
+```bash
+curl -sS --get "$api/position-commands" \
+  -H "Authorization: Bearer $BENDBASIS_API_KEY" --data-urlencode 'external_id=fill-101'
+curl -sS "$api/positions/$BB_POSITION/state" \
+  -H "Authorization: Bearer $BENDBASIS_API_KEY"
+```
+
+A match returns `data.receipt.position_id` and the revision **at commit**. The website can change or delete a position later. The receipt persists until the portfolio or account is removed.
+
+A missing receipt can mean the request is still running. Back off, then retry the same method, path, body and idempotency key. An identical retry returns the original status and receipt with `Idempotency-Replayed: true`. Limit retries and stop for manual reconciliation if the result stays uncertain.
+
+## Adjust and close
+
+Send one command at a time. Use a new pair of identifiers for each action. Supply `expected_revision` from the latest verified state and choose an execution time strictly after `last_effective_at`.
+
+- [Adjust](/api-reference/portfolio/adjustments) one or both legs. Send the **remaining** quantity after the trade, plus execution price and fee. For a leverage-only change, repeat the current quantity and send the new leverage without price or fee. Each leg must stay positive. You can record up to 128 adjustments during the first 366 days.
+- [Close](/api-reference/portfolio/close) both legs together with actual exit prices and fees. Closing is still available after the adjustment window. Each successful change returns `200` and a new revision.
+- Check [events](/api-reference/portfolio/events) and [funding history](/api-reference/portfolio/funding-history) for a full reconciliation. Restart pagination if the revision changes. [Valuation](/api-reference/portfolio/valuation) can change as quotes and funding refresh without a new revision.
+
+## Handle errors
+
+| Response | What to do |
+| --- | --- |
+| `400`, `413`, `415` | Check field names, precision, UTC time, body size and content type. |
+| `401` or `403` | Stop sending commands and verify the key, scope and pilot access. |
+| `404` on state | Check the position ID, key and portfolio. A manual position stays outside a writer's access. |
+| `409 REVISION_CONFLICT` | Read state and reconcile any website changes. The revision header is a hint. Never automatically overwrite the changed state. |
+| `409 DUPLICATE_COMMAND` | Match the original identifiers to a saved receipt before deciding what to send. |
+| `409 POSITION_CONFLICT` | Check status, time order, manual edits and portfolio limits. |
+| `429` or `503` | Respect `Retry-After`, use increasing delays with jitter and check the receipt if the outcome is uncertain. See [rate limits](/api-reference/rate-limits). |
+
+Keep `X-Request-Id` for support. To rotate a key, pause your worker, revoke the old key, create its replacement in the same portfolio and reconcile outstanding commands before resuming.
